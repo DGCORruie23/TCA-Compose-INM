@@ -194,68 +194,19 @@
         word-break: break-word;
     }
 
-    /* Estilos de impresión para guardar PDF */
+    /* Estilos de impresión general (mostrar toda la página sin botones interactivos) */
     @media print {
-        body * {
-            visibility: hidden !important;
-        }
-        #calendario-contenedor, #calendario-contenedor * {
-            visibility: visible !important;
-        }
-        #calendario-contenedor {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
-        }
-        #btn-print-calendar {
+        #btn-print-calendar,
+        #btn-pdf-grafica,
+        #btn-fullscreen-grafica,
+        .filter-btn {
             display: none !important;
         }
-        #calendarios-grid-contenedor {
-            display: grid !important;
-            grid-template-columns: repeat(3, 1fr) !important;
-            gap: 8px !important;
-            width: 100% !important;
-        }
-        /* Salto de página después de cada 6 calendarios para garantizar 6 por hoja */
-        #calendarios-grid-contenedor > div {
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            padding: 8px !important;
-        }
-        #calendarios-grid-contenedor > div:nth-child(6n) {
-            page-break-after: always !important;
-            break-after: page !important;
-        }
-        /* Reducir altura de días al imprimir para que quepan 2 filas de 3 en una sola hoja */
-        .calendar-day-box {
-            min-height: 42px !important;
-            padding: 2px !important;
-            border-radius: 4px !important;
-        }
-        .calendar-day-box.empty {
-            min-height: 42px !important;
-        }
-        .calendar-day-number {
-            font-size: 10px !important;
-            margin-bottom: 1px !important;
-        }
-        .calendar-note-list {
-            max-height: 28px !important;
-            gap: 1px !important;
-        }
-        .calendar-note {
-            font-size: 7px !important;
-            padding: 0px 2px !important;
-            border-radius: 2px !important;
-        }
-        h3 {
-            margin-bottom: 4px !important;
-            font-size: 12px !important;
+        #main-section,
+        #grafica-areas-section,
+        #calendario-contenedor {
+            box-shadow: none !important;
+            break-inside: avoid;
         }
     }
 
@@ -420,7 +371,7 @@
         <div id="grafica-areas-section" class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-gray-200 w-full max-w-7xl mx-auto mt-4 relative">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-gray-200 pb-4 mb-6">
                 <div>
-                    <h2 class="text-2xl font-bold text-gray-700">Seguimiento a Instrucciones derivadas de las Visitas de Supervisión a las Oficinas de Representación</h2>
+                    <h2 class="text-2xl font-bold text-gray-700">Seguimiento a Instrucciones derivadas de las<br>Visitas deSupervisión a las Oficinas de Representación</h2>
                     <p id="grafica-rango-fechas" class="text-xs sm:text-sm text-gray-500 mt-1 font-medium"></p>
                 </div>
                 <!-- Leyenda de colores y botón de pantalla completa -->
@@ -433,6 +384,12 @@
                         <span class="inline-block w-4 h-4 rounded" style="background-color: #3b82f6; border: 1px solid #1d4ed8;"></span>
                         <span>% Pendiente</span>
                     </div>
+                    <button type="button" id="btn-pdf-grafica" class="px-3.5 py-2 bg-inm-rojo-200 hover:bg-inm-rojo-100 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>Descargar PDF</span>
+                    </button>
                     <button type="button" id="btn-fullscreen-grafica" class="px-3.5 py-2 bg-inm-verde-100 hover:bg-inm-verde-200 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
                         <svg id="icon-expand-grafica" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
@@ -1250,13 +1207,11 @@
                 gridContenedor.appendChild(monthContainer);
             });
 
-            // Botón de imprimir PDF
-            const printBtn = document.getElementById('btn-print-calendar');
-            if (printBtn) {
-                printBtn.addEventListener('click', () => {
-                    window.print();
-                });
-            }
+            // Guardar datos del calendario actual para exportación a PDF con jsPDF
+            window.__calendarPdfData = {
+                monthsToRender,
+                visits
+            };
 
             if (typeof initAreaBarChart === 'function') {
                 initAreaBarChart();
@@ -1438,10 +1393,13 @@
             });
 
             // 3. Ordenar de izquierda a derecha:
-            // Mayor porcentaje de avance primero; en caso de empate, por orden alfabético
+            // Mayor porcentaje de avance primero; en caso de empate, más acuerdos primero; luego alfabético
             areasList.sort((a, b) => {
                 if (b.porcentaje !== a.porcentaje) {
                     return b.porcentaje - a.porcentaje;
+                }
+                if (b.acuerdos !== a.acuerdos) {
+                    return b.acuerdos - a.acuerdos;
                 }
                 return a.area.localeCompare(b.area, 'es', { sensitivity: 'base' });
             });
@@ -1453,17 +1411,28 @@
                 return;
             }
 
-            // 4. Construir SVG de la gráfica de barras
+            // 4. Construir SVG de la gráfica de barras + tabla de datos alineada debajo del eje X
             const isFullscreenActive = Boolean(
                 (graficaSection && (document.fullscreenElement === graficaSection || document.webkitFullscreenElement === graficaSection)) ||
                 (graficaSection && graficaSection.classList.contains('grafica-fullscreen-fallback'))
             );
-            const margin = { top: 36, right: 24, bottom: 130, left: 64 };
-            const barSlotWidth = Math.max(38, Math.min(68, Math.floor((isFullscreenActive ? (window.innerWidth - 140) : 960) / areasList.length)));
-            const svgWidth = Math.max(780, margin.left + margin.right + areasList.length * barSlotWidth);
-            const svgHeight = isFullscreenActive ? Math.max(480, window.innerHeight - 270) : 450;
+            const tableHeaderHeight = 108;
+            const tableRowHeight = 24;
+            const tableRowsDef = [
+                { key: 'porcentaje', label: '% de Avance', suffix: '%', bg: '#fefce8', bold: true },
+                { key: 'pendientes', label: '# Pendientes', suffix: '', bg: '#eff6ff', bold: false },
+                { key: 'atendidos', label: '# Atendidos', suffix: '', bg: '#ffffff', bold: false },
+                { key: 'acuerdos', label: '# Acuerdos', suffix: '', bg: '#f9fafb', bold: true },
+                { key: 'visitas', label: '# de Visitas', suffix: '', bg: '#ffffff', bold: false }
+            ];
+            const tableTotalHeight = tableHeaderHeight + tableRowsDef.length * tableRowHeight;
+
+            const margin = { top: 36, right: 20, bottom: tableTotalHeight + 14, left: 112 };
+            const barSlotWidth = Math.max(36, Math.min(68, Math.floor((isFullscreenActive ? (window.innerWidth - 180) : 960) / areasList.length)));
+            const svgWidth = Math.max(820, margin.left + margin.right + areasList.length * barSlotWidth);
+            const plotHeight = isFullscreenActive ? Math.max(260, window.innerHeight - 280 - margin.top - margin.bottom) : 300;
+            const svgHeight = margin.top + plotHeight + margin.bottom;
             const plotWidth = svgWidth - margin.left - margin.right;
-            const plotHeight = svgHeight - margin.top - margin.bottom;
 
             const maxAcuerdos = Math.max(1, ...areasList.map(d => d.acuerdos));
             const tickCount = 5;
@@ -1565,8 +1534,59 @@
                 tooltip.classList.add('hidden');
             }
 
+            // Tabla de datos debajo del eje X: columna izquierda con etiquetas de filas
+            const tableTopY = margin.top + plotHeight;
+            const labelColX = 8;
+            const labelColW = margin.left - labelColX;
+
+            // Encabezado izquierdo ("Área")
+            const leftHeaderRect = document.createElementNS(svgNS, 'rect');
+            leftHeaderRect.setAttribute('x', labelColX);
+            leftHeaderRect.setAttribute('y', tableTopY);
+            leftHeaderRect.setAttribute('width', labelColW);
+            leftHeaderRect.setAttribute('height', tableHeaderHeight);
+            leftHeaderRect.setAttribute('fill', '#1f2937');
+            leftHeaderRect.setAttribute('stroke', '#9ca3af');
+            leftHeaderRect.setAttribute('stroke-width', '0.8');
+            svg.appendChild(leftHeaderRect);
+
+            const leftHeaderText = document.createElementNS(svgNS, 'text');
+            leftHeaderText.setAttribute('x', labelColX + labelColW / 2);
+            leftHeaderText.setAttribute('y', tableTopY + tableHeaderHeight / 2 + 4);
+            leftHeaderText.setAttribute('text-anchor', 'middle');
+            leftHeaderText.setAttribute('fill', '#ffffff');
+            leftHeaderText.setAttribute('font-size', '11');
+            leftHeaderText.setAttribute('font-weight', 'bold');
+            leftHeaderText.textContent = 'Área';
+            svg.appendChild(leftHeaderText);
+
+            // Etiquetas de las 5 filas en la columna izquierda
+            tableRowsDef.forEach((rowDef, rIdx) => {
+                const rowY = tableTopY + tableHeaderHeight + rIdx * tableRowHeight;
+                const rowLabelRect = document.createElementNS(svgNS, 'rect');
+                rowLabelRect.setAttribute('x', labelColX);
+                rowLabelRect.setAttribute('y', rowY);
+                rowLabelRect.setAttribute('width', labelColW);
+                rowLabelRect.setAttribute('height', tableRowHeight);
+                rowLabelRect.setAttribute('fill', '#f3f4f6');
+                rowLabelRect.setAttribute('stroke', '#d1d5db');
+                rowLabelRect.setAttribute('stroke-width', '0.8');
+                svg.appendChild(rowLabelRect);
+
+                const rowLabelText = document.createElementNS(svgNS, 'text');
+                rowLabelText.setAttribute('x', labelColX + 8);
+                rowLabelText.setAttribute('y', rowY + tableRowHeight / 2 + 4);
+                rowLabelText.setAttribute('text-anchor', 'start');
+                rowLabelText.setAttribute('fill', '#1f2937');
+                rowLabelText.setAttribute('font-size', '10.5');
+                rowLabelText.setAttribute('font-weight', 'bold');
+                rowLabelText.textContent = rowDef.label;
+                svg.appendChild(rowLabelText);
+            });
+
             areasList.forEach((d, idx) => {
-                const centerX = margin.left + idx * slotW + slotW / 2;
+                const colX = margin.left + idx * slotW;
+                const centerX = colX + slotW / 2;
                 const barX = centerX - barW / 2;
                 const totalBarHeight = (d.acuerdos / yMax) * plotHeight;
                 const barTopY = margin.top + plotHeight - totalBarHeight;
@@ -1625,19 +1645,56 @@
                 pctText.textContent = `${d.porcentaje}%`;
                 barGroup.appendChild(pctText);
 
-                // Etiqueta del Eje X: Nombre del Área sin la palabra "OR"
+                // Celda de encabezado del Eje X (Nombre del Área sin "OR", vertical centrado)
+                const headerCellRect = document.createElementNS(svgNS, 'rect');
+                headerCellRect.setAttribute('x', colX);
+                headerCellRect.setAttribute('y', tableTopY);
+                headerCellRect.setAttribute('width', slotW);
+                headerCellRect.setAttribute('height', tableHeaderHeight);
+                headerCellRect.setAttribute('fill', '#374151');
+                headerCellRect.setAttribute('stroke', '#9ca3af');
+                headerCellRect.setAttribute('stroke-width', '0.8');
+                svg.appendChild(headerCellRect);
+
                 const xLabel = document.createElementNS(svgNS, 'text');
                 const labelX = centerX;
-                const labelY = margin.top + plotHeight + 14;
+                const labelY = tableTopY + tableHeaderHeight / 2;
                 xLabel.setAttribute('x', labelX);
                 xLabel.setAttribute('y', labelY);
-                xLabel.setAttribute('text-anchor', 'end');
-                xLabel.setAttribute('fill', '#374151');
-                xLabel.setAttribute('font-size', '11');
+                xLabel.setAttribute('text-anchor', 'middle');
+                xLabel.setAttribute('dominant-baseline', 'central');
+                xLabel.setAttribute('fill', '#ffffff');
+                xLabel.setAttribute('font-size', '10');
                 xLabel.setAttribute('font-weight', '600');
-                xLabel.setAttribute('transform', `rotate(-45 ${labelX} ${labelY})`);
+                xLabel.setAttribute('transform', `rotate(-90 ${labelX} ${labelY})`);
                 xLabel.textContent = d.area;
                 svg.appendChild(xLabel);
+
+                // 5 filas de datos alineadas debajo del encabezado de cada Área
+                tableRowsDef.forEach((rowDef, rIdx) => {
+                    const rowY = tableTopY + tableHeaderHeight + rIdx * tableRowHeight;
+                    const cellRect = document.createElementNS(svgNS, 'rect');
+                    cellRect.setAttribute('x', colX);
+                    cellRect.setAttribute('y', rowY);
+                    cellRect.setAttribute('width', slotW);
+                    cellRect.setAttribute('height', tableRowHeight);
+                    cellRect.setAttribute('fill', rowDef.bg);
+                    cellRect.setAttribute('stroke', '#d1d5db');
+                    cellRect.setAttribute('stroke-width', '0.8');
+                    svg.appendChild(cellRect);
+
+                    const cellText = document.createElementNS(svgNS, 'text');
+                    cellText.setAttribute('x', centerX);
+                    cellText.setAttribute('y', rowY + tableRowHeight / 2 + 4);
+                    cellText.setAttribute('text-anchor', 'middle');
+                    cellText.setAttribute('fill', '#111827');
+                    cellText.setAttribute('font-size', '10');
+                    if (rowDef.bold) {
+                        cellText.setAttribute('font-weight', 'bold');
+                    }
+                    cellText.textContent = `${d[rowDef.key]}${rowDef.suffix}`;
+                    svg.appendChild(cellText);
+                });
 
                 // Eventos del cursor para el tooltip
                 barGroup.addEventListener('mouseenter', (e) => showTooltip(e, d));
@@ -1721,9 +1778,362 @@
             });
         })();
 
+        // Exportación de la gráfica y su tabla de datos a PDF con jsPDF local
+        (function setupGraficaPdfExport() {
+            const btnPdf = document.getElementById('btn-pdf-grafica');
+            if (!btnPdf) return;
+
+            function hexToRgb(colorStr) {
+                if (!colorStr) return [19, 50, 43];
+                const rgbMatch = colorStr.match(/\d+/g);
+                if (colorStr.startsWith('rgb') && rgbMatch && rgbMatch.length >= 3) {
+                    return [parseInt(rgbMatch[0], 10), parseInt(rgbMatch[1], 10), parseInt(rgbMatch[2], 10)];
+                }
+                const clean = colorStr.replace('#', '');
+                if (clean.length === 6) {
+                    return [
+                        parseInt(clean.substring(0, 2), 16),
+                        parseInt(clean.substring(2, 4), 16),
+                        parseInt(clean.substring(4, 6), 16)
+                    ];
+                }
+                return [19, 50, 43];
+            }
+
+            btnPdf.addEventListener('click', () => {
+                if (!window.jspdf || !window.jspdf.jsPDF) {
+                    alert('No se pudo cargar la librería jsPDF.');
+                    return;
+                }
+
+                const svgEl = document.querySelector('#grafica-barras-contenedor svg');
+                if (!svgEl) {
+                    alert('No hay gráfica disponible para exportar.');
+                    return;
+                }
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'letter'
+                });
+
+                const pageW = doc.internal.pageSize.getWidth();
+                const pageH = doc.internal.pageSize.getHeight();
+                const marginX = 10;
+
+                // 1. Título (con salto de línea antes de "Supervisión") y rango de fechas
+                const tituloRaw = document.querySelector('#grafica-areas-section h2')?.textContent.replace(/\s+/g, ' ').trim() || 'Seguimiento a Instrucciones derivadas de las Visitas de Supervisión';
+                const tituloConSalto = tituloRaw.replace(/\s*Supervisión/i, '\nSupervisión');
+                const tituloLineas = tituloConSalto.split('\n').map(l => l.trim()).filter(Boolean);
+                const subtitulo = document.getElementById('grafica-rango-fechas')?.textContent.trim() || '';
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(13);
+                doc.setTextColor(31, 41, 55);
+                tituloLineas.forEach((linea, idx) => {
+                    doc.text(linea, marginX, 11.5 + idx * 5.2);
+                });
+
+                const subtituloY = 11.5 + tituloLineas.length * 5.2 + 0.5;
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.5);
+                doc.setTextColor(107, 114, 128);
+                if (subtitulo) {
+                    doc.text(subtitulo, marginX, subtituloY);
+                }
+
+                // 2. Leyenda de colores a la derecha
+                const legendY = 12.5;
+                doc.setFillColor(250, 204, 21);
+                doc.setDrawColor(202, 138, 4);
+                doc.rect(pageW - 88, legendY - 3, 3.5, 3.5, 'FD');
+                doc.setFontSize(8);
+                doc.setTextColor(55, 65, 81);
+                doc.text('% Avance (Atendidos)', pageW - 83, legendY);
+
+                doc.setFillColor(59, 130, 246);
+                doc.setDrawColor(29, 78, 216);
+                doc.rect(pageW - 42, legendY - 3, 3.5, 3.5, 'FD');
+                doc.text('% Pendiente', pageW - 37, legendY);
+
+                // Línea separadora
+                const sepY = subtituloY + 2.5;
+                doc.setDrawColor(229, 231, 235);
+                doc.line(marginX, sepY, pageW - marginX, sepY);
+
+                // 3. Cuadros de resumen por Año
+                const cards = Array.from(document.querySelectorAll('#cuadros-anios-grafica > div'));
+                let chartStartY = sepY + 4;
+                if (cards.length > 0) {
+                    const cardGap = 4;
+                    const cardW = Math.min(44, (pageW - marginX * 2 - cardGap * (cards.length - 1)) / cards.length);
+                    const cardH = 19;
+                    const totalCardsW = cards.length * cardW + (cards.length - 1) * cardGap;
+                    let startX = (pageW - totalCardsW) / 2;
+                    const cardsTopY = sepY + 3;
+
+                    cards.forEach((card, idx) => {
+                        const computedBg = window.getComputedStyle(card).backgroundColor || yearCardColors[idx % yearCardColors.length];
+                        const [r, g, b] = hexToRgb(computedBg);
+                        doc.setFillColor(r, g, b);
+                        doc.roundedRect(startX, cardsTopY, cardW, cardH, 2, 2, 'F');
+
+                        const lines = Array.from(card.querySelectorAll('div')).map(el => el.textContent.trim());
+                        doc.setTextColor(255, 255, 255);
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(7.5);
+                        lines.forEach((line, lIdx) => {
+                            doc.text(line, startX + 3, cardsTopY + 4.5 + lIdx * 4.2);
+                        });
+
+                        startX += cardW + cardGap;
+                    });
+                    chartStartY = cardsTopY + cardH + 4;
+                }
+
+                // 4. Convertir el SVG (gráfica + tabla de datos) a imagen PNG de alta resolución
+                const viewBox = svgEl.getAttribute('viewBox').split(' ').map(Number);
+                const vbW = viewBox[2] || 1000;
+                const vbH = viewBox[3] || 580;
+
+                const clonedSvg = svgEl.cloneNode(true);
+                clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                clonedSvg.setAttribute('width', vbW);
+                clonedSvg.setAttribute('height', vbH);
+
+                // Fondo blanco explícito en el SVG clonado
+                const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                bgRect.setAttribute('width', '100%');
+                bgRect.setAttribute('height', '100%');
+                bgRect.setAttribute('fill', '#ffffff');
+                clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
+
+                const svgData = new XMLSerializer().serializeToString(clonedSvg);
+                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+
+                const img = new Image();
+                img.onload = () => {
+                    const scale = 2.5;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(vbW * scale);
+                    canvas.height = Math.round(vbH * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.scale(scale, scale);
+                    ctx.drawImage(img, 0, 0, vbW, vbH);
+                    URL.revokeObjectURL(url);
+
+                    const imgData = canvas.toDataURL('image/png');
+                    const availW = pageW - marginX * 2;
+                    const availH = pageH - chartStartY - 8;
+                    const ratio = Math.min(availW / vbW, availH / vbH);
+                    const drawW = vbW * ratio;
+                    const drawH = vbH * ratio;
+                    const drawX = (pageW - drawW) / 2;
+
+                    doc.addImage(imgData, 'PNG', drawX, chartStartY, drawW, drawH);
+
+                    const now = new Date();
+                    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+                    doc.save(`Seguimiento_Acuerdos_${stamp}.pdf`);
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    alert('Ocurrió un error al renderizar la gráfica para el PDF.');
+                };
+                img.src = url;
+            });
+        })();
+
+        // Exportación del Calendario de Visitas a PDF con jsPDF local (6 meses por hoja: 3x2)
+        (function setupCalendarPdfExport() {
+            const btnCalPdf = document.getElementById('btn-print-calendar');
+            if (!btnCalPdf) return;
+
+            const monthNames = [
+                'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+                'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+            ];
+            const weekDays = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
+            btnCalPdf.addEventListener('click', () => {
+                if (!window.jspdf || !window.jspdf.jsPDF) {
+                    alert('No se pudo cargar la librería jsPDF.');
+                    return;
+                }
+
+                const calData = window.__calendarPdfData;
+                if (!calData || !calData.monthsToRender || calData.monthsToRender.length === 0) {
+                    alert('No hay visitas registradas en el calendario para exportar.');
+                    return;
+                }
+
+                const { monthsToRender, visits } = calData;
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'letter'
+                });
+
+                const pageW = doc.internal.pageSize.getWidth();
+                const pageH = doc.internal.pageSize.getHeight();
+                const marginX = 10;
+                const headerH = 18;
+                const marginBottom = 8;
+
+                const cols = 3;
+                const rowsPerPage = 2;
+                const perPage = cols * rowsPerPage;
+                const totalPages = Math.ceil(monthsToRender.length / perPage);
+
+                const gapX = 5;
+                const gapY = 5;
+                const cardW = (pageW - marginX * 2 - gapX * (cols - 1)) / cols;
+                const cardH = (pageH - headerH - marginBottom - gapY * (rowsPerPage - 1)) / rowsPerPage;
+
+                const subtitulo = document.getElementById('grafica-rango-fechas')?.textContent.trim() || '';
+
+                for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+                    if (pageIdx > 0) {
+                        doc.addPage();
+                    }
+
+                    // Encabezado de página
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(12);
+                    doc.setTextColor(31, 41, 55);
+                    doc.text('Calendario de Visitas Realizadas', marginX, 10.5);
+
+                    if (subtitulo) {
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(8);
+                        doc.setTextColor(107, 114, 128);
+                        doc.text(subtitulo, marginX, 15);
+                    }
+
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(8);
+                    doc.setTextColor(107, 114, 128);
+                    doc.text(`Página ${pageIdx + 1} de ${totalPages}`, pageW - marginX, 10.5, { align: 'right' });
+
+                    doc.setDrawColor(229, 231, 235);
+                    doc.line(marginX, 16.5, pageW - marginX, 16.5);
+
+                    const pageMonths = monthsToRender.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
+
+                    pageMonths.forEach(({ year, month }, idxOnPage) => {
+                        const colIdx = idxOnPage % cols;
+                        const rowIdx = Math.floor(idxOnPage / cols);
+                        const x0 = marginX + colIdx * (cardW + gapX);
+                        const y0 = headerH + rowIdx * (cardH + gapY);
+
+                        // Marco del mes
+                        doc.setFillColor(249, 250, 251);
+                        doc.setDrawColor(209, 213, 219);
+                        doc.roundedRect(x0, y0, cardW, cardH, 2.5, 2.5, 'FD');
+
+                        // Título del mes
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(9.5);
+                        doc.setTextColor(31, 41, 55);
+                        doc.text(`${monthNames[month]} ${year}`, x0 + cardW / 2, y0 + 5.5, { align: 'center' });
+
+                        // Encabezados de días de la semana
+                        const innerPadX = 2.5;
+                        const gridX = x0 + innerPadX;
+                        const gridW = cardW - innerPadX * 2;
+                        const dayGap = 0.8;
+                        const cellW = (gridW - dayGap * 6) / 7;
+                        const weekHeaderY = y0 + 9.5;
+
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(6.5);
+                        doc.setTextColor(156, 163, 175);
+                        weekDays.forEach((wd, wIdx) => {
+                            doc.text(wd, gridX + wIdx * (cellW + dayGap) + cellW / 2, weekHeaderY, { align: 'center' });
+                        });
+
+                        // Cuadrícula de días
+                        const firstDayIdx = new Date(year, month, 1).getDay();
+                        const totalDays = new Date(year, month + 1, 0).getDate();
+                        const totalCells = firstDayIdx + totalDays;
+                        const numWeeks = Math.ceil(totalCells / 7);
+                        const gridTopY = y0 + 11.2;
+                        const gridAvailH = cardH - 13.5;
+                        const cellH = (gridAvailH - dayGap * (numWeeks - 1)) / numWeeks;
+
+                        for (let i = 0; i < firstDayIdx; i++) {
+                            const cx = gridX + i * (cellW + dayGap);
+                            doc.setFillColor(243, 244, 246);
+                            doc.setDrawColor(243, 244, 246);
+                            doc.roundedRect(cx, gridTopY, cellW, cellH, 1, 1, 'FD');
+                        }
+
+                        for (let day = 1; day <= totalDays; day++) {
+                            const cellPos = firstDayIdx + (day - 1);
+                            const cCol = cellPos % 7;
+                            const cRow = Math.floor(cellPos / 7);
+                            const cx = gridX + cCol * (cellW + dayGap);
+                            const cy = gridTopY + cRow * (cellH + dayGap);
+
+                            const dayVisits = visits.filter(v => v.year === year && v.month === month && v.day === day);
+                            const hasVisit = dayVisits.length > 0;
+
+                            if (hasVisit) {
+                                doc.setFillColor(236, 253, 245);
+                                doc.setDrawColor(52, 211, 153);
+                            } else {
+                                doc.setFillColor(255, 255, 255);
+                                doc.setDrawColor(229, 231, 235);
+                            }
+                            doc.roundedRect(cx, cy, cellW, cellH, 1, 1, 'FD');
+
+                            // Número del día
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(6.5);
+                            doc.setTextColor(75, 85, 99);
+                            doc.text(String(day), cx + 1.1, cy + 3);
+
+                            // Etiquetas de visitas del día
+                            if (hasVisit) {
+                                const maxTags = Math.min(dayVisits.length, 3);
+                                const tagStartY = cy + 4.2;
+                                const tagH = Math.min(3.1, (cellH - 4.8) / maxTags - 0.3);
+
+                                for (let t = 0; t < maxTags; t++) {
+                                    const ty = tagStartY + t * (tagH + 0.35);
+                                    doc.setFillColor(209, 250, 229);
+                                    doc.setDrawColor(167, 243, 208);
+                                    doc.roundedRect(cx + 0.7, ty, cellW - 1.4, tagH, 0.5, 0.5, 'FD');
+
+                                    doc.setFont('helvetica', 'bold');
+                                    doc.setFontSize(4.8);
+                                    doc.setTextColor(6, 95, 70);
+                                    const label = (t === maxTags - 1 && dayVisits.length > maxTags)
+                                        ? `+${dayVisits.length - maxTags + 1}`
+                                        : String(dayVisits[t].orMap).substring(0, 7);
+                                    doc.text(label, cx + 1.2, ty + tagH - 0.7);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                const now = new Date();
+                const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+                doc.save(`Calendario_Visitas_${stamp}.pdf`);
+            });
+        })();
+
         initCalendar();
     </script>
 
+    <script src="{% static 'js/jspdf.umd.min.js' %}" defer></script>
     <script src="{% static 'js/d3.js' %}" defer></script>
     <script src="{% static 'js/script_map.js' %}" defer></script>
 
