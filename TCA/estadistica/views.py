@@ -131,32 +131,120 @@ def general(request):
 
         #tabla 3
         registros_rubros = (registros.values("rubro", year=ExtractYear('fecha_inicio'))
-             .annotate(total_unico=Count('rubro'))
+             .annotate(
+                 total_unico=Count('rubro'),
+                 atendidos=Count('rubro', filter=Q(estado="2")),
+                 pendientes=Count('rubro', filter=Q(estado="1")),
+             )
              .order_by("rubro", 'year'))
-        # registros_rubros = registros.values( "rubro",year=ExtractYear('fecha_inicio')).annotate(
-        #     total_unico=Count('rubro'),
-        #     ).order_by("rubro",'year')
 
-        col_años= [info['year'] for info in registros_years]
+        col_años = [info['year'] for info in registros_years]
 
+        rubros_map = {r.idRubro: r.tipo for r in consultarRubros}
         data_by_rubro = {}
+        data_by_rubro_year_detail = {}
+
         for registro in registros_rubros:
-            # rubro = registro['rubro']
-            rubro = consultarRubros.filter(idRubro=registro["rubro"]).first().tipo
+            rubro = rubros_map.get(registro["rubro"])
+            if not rubro:
+                continue
             yearT = registro['year']
             total = registro['total_unico']
-            
+            aten = registro['atendidos']
+            pend = registro['pendientes']
+
             if rubro not in data_by_rubro:
-                # data_by_rubro[rubro] = {year: 0 for year in lista_años}
-                data_by_rubro[rubro] = {year: 0 for year in col_años}
-            
-            # Actualizar el año con el total correcto
-            data_by_rubro[rubro][yearT] = total
+                data_by_rubro[rubro] = {
+                    'por_anio': {year: 0 for year in col_años},
+                    'total': 0,
+                    'atendidos': 0,
+                    'pendientes': 0,
+                }
+                data_by_rubro_year_detail[rubro] = {
+                    year: {'atendidos': 0, 'pendientes': 0, 'total': 0}
+                    for year in col_años
+                }
 
-        # print(data_by_rubro)
+            data_by_rubro[rubro]['por_anio'][yearT] = total
+            data_by_rubro[rubro]['total'] += total
+            data_by_rubro[rubro]['atendidos'] += aten
+            data_by_rubro[rubro]['pendientes'] += pend
 
-        # for registro in registros_rubros:
-        #     print(f"Año: {registro["year"]}, Rubro: {consultarRubros.filter(idRubro=registro["rubro"]).first().tipo }, Acuerdos: {registro["total_unico"]}")
+            data_by_rubro_year_detail[rubro][yearT] = {
+                'atendidos': aten,
+                'pendientes': pend,
+                'total': aten + pend,
+            }
+
+        # Totales por columna para la tabla general de rubros
+        tabla3_totales = {
+            'por_anio': [sum(d['por_anio'][y] for d in data_by_rubro.values()) for y in col_años],
+            'total': sum(d['total'] for d in data_by_rubro.values()),
+            'atendidos': sum(d['atendidos'] for d in data_by_rubro.values()),
+            'pendientes': sum(d['pendientes'] for d in data_by_rubro.values()),
+        }
+
+        # Diapositivas del carrusel: detalle de rubros por cada año
+        tabla3_por_anio = []
+        for year in col_años:
+            filas_anio = []
+            tot_aten_anio = 0
+            tot_pend_anio = 0
+            for rubro, detalle in data_by_rubro_year_detail.items():
+                info_y = detalle[year]
+                filas_anio.append({
+                    'rubro': rubro,
+                    'atendidos': info_y['atendidos'],
+                    'pendientes': info_y['pendientes'],
+                    'total': info_y['total'],
+                })
+                tot_aten_anio += info_y['atendidos']
+                tot_pend_anio += info_y['pendientes']
+            tabla3_por_anio.append({
+                'year': year,
+                'filas': filas_anio,
+                'totales': {
+                    'atendidos': tot_aten_anio,
+                    'pendientes': tot_pend_anio,
+                    'total': tot_aten_anio + tot_pend_anio,
+                },
+            })
+
+        # Datos para el carrusel de rubros por oficina (por año o por visita)
+        areas_map = {a.idArea: str(a.name).replace("OR ", "").strip() for a in consultarAreas}
+        registros_oficina_rubro = (
+            registros.values('area', 'rubro', 'fecha_inicio')
+            .annotate(
+                atendidos=Count('idRegistro', filter=Q(estado="2")),
+                pendientes=Count('idRegistro', filter=Q(estado="1")),
+            )
+            .order_by('area', 'fecha_inicio', 'rubro')
+        )
+
+        rubros_por_oficina = {}
+        for row in registros_oficina_rubro:
+            oficina_nombre = areas_map.get(row['area'])
+            rubro_nombre = rubros_map.get(row['rubro'])
+            fecha_ini = row['fecha_inicio']
+            if not oficina_nombre or not rubro_nombre or not fecha_ini:
+                continue
+
+            if oficina_nombre not in rubros_por_oficina:
+                rubros_por_oficina[oficina_nombre] = []
+
+            aten = row['atendidos']
+            pend = row['pendientes']
+            rubros_por_oficina[oficina_nombre].append({
+                'rubro': rubro_nombre,
+                'fecha': fecha_ini.strftime("%d/%m/%Y"),
+                'fecha_iso': fecha_ini.strftime("%Y-%m-%d"),
+                'year': fecha_ini.year,
+                'atendidos': aten,
+                'pendientes': pend,
+                'total': aten + pend,
+            })
+
+        rubros_por_oficina = dict(sorted(rubros_por_oficina.items(), key=lambda x: x[0]))
 
         for registro in registros_years:
             visitasT += registro['total_fechas_unicas']
@@ -168,6 +256,9 @@ def general(request):
             "tabla1" : registro_V_A,
             "tabla2" : registros_years,
             "tabla3" : data_by_rubro,
+            "tabla3_totales": tabla3_totales,
+            "tabla3_por_anio": tabla3_por_anio,
+            "rubros_por_oficina": rubros_por_oficina,
             "visitas": len(registro_V_A),
             "acuerdos": acuerdosT,
             # "years": lista_años,

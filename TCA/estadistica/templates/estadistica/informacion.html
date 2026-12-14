@@ -460,34 +460,142 @@
             </table>
         </div> 
 
-        <div class="flex flex-row space-x-8">
-                    <!-- Tabla 3 -->
-            <table id="miTabla3" class="table-auto border-collapse border border-gray-300">
-                <thead>
-                    <tr>
-                        <th class="bg-black border border-gray-300 px-4 py-2 text text-center">Rubro</th>
-                        {% for year in years %}
-                        <th class="bg-gray-500 border border-gray-300 px-4 py-2 text-center">{{ year }}</th>
-                        {% endfor %}
-                
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for key, nested_dict in tabla3.items %}
-                    <tr>
-                        <td class="border border-gray-300 px-4 py-2 text-center">{{ key }}</td>
-                        
-                        {% for year, total in nested_dict.items %}
-                        <td class="border border-gray-300 px-4 py-2 text-center cantidad">{{ total }}</td>
-                        {% endfor %}
-                    </tr>
+        <!-- Carrusel de Tabla de Rubros (General + Detalle por Año) -->
+        <div id="carrusel-rubros" class="w-full max-w-5xl bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
+            <!-- Controles de navegación del carrusel -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-200">
+                <button type="button" id="rubros-prev-btn" class="px-3.5 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition">
+                    &lsaquo; Anterior
+                </button>
+
+                <div class="flex flex-wrap items-center justify-center gap-2" id="rubros-tabs-indicadores">
+                    <button type="button" data-slide-index="0" class="rubro-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-inm-verde-100 text-white">
+                        General
+                    </button>
+                    {% for item_anio in tabla3_por_anio %}
+                    <button type="button" data-slide-index="{{ forloop.counter }}" class="rubro-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-gray-200 text-gray-700 hover:bg-gray-300">
+                        Año {{ item_anio.year }}
+                    </button>
                     {% endfor %}
-                    {% comment %} <tr>
-                        <td class="border border-gray-300 px-4 py-2">Dato C</td>
-                        <td class="border border-gray-300 px-4 py-2">Dato D</td>
-                    </tr> {% endcomment %}
-                </tbody>
-            </table>  
+                </div>
+
+                <button type="button" id="rubros-next-btn" class="px-3.5 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition">
+                    Siguiente &rsaquo;
+                </button>
+            </div>
+
+            <!-- Diapositiva 0: Tabla General de Rubros con Pendientes y Atendidos -->
+            <div class="rubro-carousel-slide overflow-x-auto" data-slide="0">
+                <h3 class="text-lg font-bold text-gray-700 text-center mb-3">Resumen General por Rubro</h3>
+                <table id="miTabla3" class="table-auto mx-auto border-collapse border border-gray-300">
+                    <thead>
+                        <tr>
+                            <th class="bg-black border border-gray-300 px-4 py-2 text-center text-white">Rubro</th>
+                            {% for year in years %}
+                            <th class="bg-gray-500 border border-gray-300 px-4 py-2 text-center text-white">{{ year }}</th>
+                            {% endfor %}
+                            <th class="bg-inm-verde-100 border border-gray-300 px-4 py-2 text-center text-white">Atendidos</th>
+                            <th class="bg-inm-rojo-200 border border-gray-300 px-4 py-2 text-center text-white">Pendientes</th>
+                            <th class="bg-gray-600 border border-gray-300 px-4 py-2 text-center text-white">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for key, info in tabla3.items %}
+                        <tr>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-medium">{{ key }}</td>
+                            {% for year, total in info.por_anio.items %}
+                            <td class="border border-gray-300 px-4 py-2 text-center cantidad">{{ total }}</td>
+                            {% endfor %}
+                            <td class="border border-gray-300 px-4 py-2 text-center font-semibold text-green-700">{{ info.atendidos }}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-semibold text-red-700">{{ info.pendientes }}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center bg-gray-200 font-semibold text-black">{{ info.total }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr>
+                            <td class="bg-gray-500 text-white font-bold border border-gray-300 px-4 py-2 text-center">TOTAL</td>
+                            {% for tot_y in tabla3_totales.por_anio %}
+                            <td class="bg-gray-500 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ tot_y }}</td>
+                            {% endfor %}
+                            <td class="bg-inm-verde-100 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ tabla3_totales.atendidos }}</td>
+                            <td class="bg-inm-rojo-200 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ tabla3_totales.pendientes }}</td>
+                            <td class="bg-gray-600 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ tabla3_totales.total }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Diapositivas 1..N: Rubros por Año (Atendidos, Pendientes y Total) -->
+            {% for item_anio in tabla3_por_anio %}
+            <div class="rubro-carousel-slide overflow-x-auto hidden" data-slide="{{ forloop.counter }}">
+                <h3 class="text-lg font-bold text-gray-700 text-center mb-3">Rubros — Año {{ item_anio.year }}</h3>
+                <table class="table-auto mx-auto border-collapse border border-gray-300">
+                    <thead>
+                        <tr>
+                            <th class="bg-black border border-gray-300 px-4 py-2 text-center text-white">Rubro</th>
+                            <th class="bg-inm-verde-100 border border-gray-300 px-4 py-2 text-center text-white">Atendidos</th>
+                            <th class="bg-inm-rojo-200 border border-gray-300 px-4 py-2 text-center text-white">Pendientes</th>
+                            <th class="bg-gray-600 border border-gray-300 px-4 py-2 text-center text-white">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in item_anio.filas %}
+                        <tr>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-medium">{{ fila.rubro }}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-semibold text-green-700">{{ fila.atendidos }}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-semibold text-red-700">{{ fila.pendientes }}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center bg-gray-200 font-semibold text-black">{{ fila.total }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr>
+                            <td class="bg-gray-500 text-white font-bold border border-gray-300 px-4 py-2 text-center">TOTAL</td>
+                            <td class="bg-inm-verde-100 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ item_anio.totales.atendidos }}</td>
+                            <td class="bg-inm-rojo-200 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ item_anio.totales.pendientes }}</td>
+                            <td class="bg-gray-600 text-white font-bold border border-gray-300 px-4 py-2 text-center">{{ item_anio.totales.total }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+
+        {{ rubros_por_oficina|json_script:"datos_rubros_oficina" }}
+
+        <!-- Carrusel de Rubros por Oficina (con selector de Oficina y Acomodo por Año o por Visita) -->
+        <div id="carrusel-rubros-oficina" class="w-full max-w-5xl bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
+            <!-- Formulario de selección -->
+            <div class="flex flex-col sm:flex-row flex-wrap items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-200">
+                <h3 class="text-lg font-bold text-gray-700">Rubros por Oficina</h3>
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="select-oficina-rubros" class="text-xs sm:text-sm font-semibold text-gray-700">Oficina:</label>
+                        <select id="select-oficina-rubros" class="border border-gray-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-gray-800 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inm-verde-100">
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="select-acomodo-rubros" class="text-xs sm:text-sm font-semibold text-gray-700">Acomodo:</label>
+                        <select id="select-acomodo-rubros" class="border border-gray-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-gray-800 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inm-verde-100">
+                            <option value="anio">Por Año</option>
+                            <option value="visita">Por Visita</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controles de navegación del carrusel -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-200">
+                <button type="button" id="oficina-rubros-prev-btn" class="px-3.5 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition">
+                    &lsaquo; Anterior
+                </button>
+
+                <div class="flex flex-wrap items-center justify-center gap-2" id="oficina-rubros-tabs"></div>
+
+                <button type="button" id="oficina-rubros-next-btn" class="px-3.5 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition">
+                    Siguiente &rsaquo;
+                </button>
+            </div>
+
+            <!-- Contenedor dinámico de diapositivas -->
+            <div id="oficina-rubros-slides" class="overflow-x-auto"></div>
         </div>
 
         <!-- Flex container para las tablas -->
@@ -698,12 +806,289 @@
             tbody.appendChild(newRow);
         }
 
-        agregarColumnaTotales();
-
         addSumTabla1();
-        setTimeout(() => {
-            addSumTabla3();
-        }, 100);
+
+        // Control del carrusel de Rubros (General + por Año)
+        (function initRubrosCarousel() {
+            const slides = Array.from(document.querySelectorAll('#carrusel-rubros .rubro-carousel-slide'));
+            const tabBtns = Array.from(document.querySelectorAll('#carrusel-rubros .rubro-tab-btn'));
+            const prevBtn = document.getElementById('rubros-prev-btn');
+            const nextBtn = document.getElementById('rubros-next-btn');
+
+            if (slides.length === 0) return;
+
+            let currentIndex = 0;
+
+            function showSlide(index) {
+                currentIndex = (index + slides.length) % slides.length;
+                slides.forEach((slide, i) => {
+                    slide.classList.toggle('hidden', i !== currentIndex);
+                });
+                tabBtns.forEach((btn, i) => {
+                    if (i === currentIndex) {
+                        btn.classList.remove('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+                        btn.classList.add('bg-inm-verde-100', 'text-white');
+                    } else {
+                        btn.classList.remove('bg-inm-verde-100', 'text-white');
+                        btn.classList.add('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+                    }
+                });
+            }
+
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => showSlide(currentIndex - 1));
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => showSlide(currentIndex + 1));
+            }
+            tabBtns.forEach((btn, i) => {
+                btn.addEventListener('click', () => showSlide(i));
+            });
+
+            showSlide(0);
+        })();
+
+        // Control del carrusel de Rubros por Oficina (Por Año / Por Visita)
+        (function initRubrosOficinaCarousel() {
+            const dataEl = document.getElementById('datos_rubros_oficina');
+            const selectOficina = document.getElementById('select-oficina-rubros');
+            const selectAcomodo = document.getElementById('select-acomodo-rubros');
+            const tabsContainer = document.getElementById('oficina-rubros-tabs');
+            const slidesContainer = document.getElementById('oficina-rubros-slides');
+            const prevBtn = document.getElementById('oficina-rubros-prev-btn');
+            const nextBtn = document.getElementById('oficina-rubros-next-btn');
+
+            if (!dataEl || !selectOficina || !selectAcomodo || !tabsContainer || !slidesContainer) return;
+
+            let datosOficina = {};
+            try {
+                datosOficina = JSON.parse(dataEl.textContent) || {};
+            } catch (err) {
+                console.error('Error parseando datos_rubros_oficina:', err);
+                return;
+            }
+
+            const oficinas = Object.keys(datosOficina);
+            if (oficinas.length === 0) {
+                slidesContainer.innerHTML = '<p class="text-center text-gray-500 py-6">No hay datos disponibles por oficina.</p>';
+                return;
+            }
+
+            oficinas.forEach(oficina => {
+                const opt = document.createElement('option');
+                opt.value = oficina;
+                opt.textContent = oficina;
+                selectOficina.appendChild(opt);
+            });
+
+            let currentSlideIndex = 0;
+            let totalSlides = 0;
+
+            function buildTableHtml(title, rows, includeVisitasCol) {
+                let totAtendidos = 0;
+                let totPendientes = 0;
+                let totGeneral = 0;
+
+                const bodyRows = rows.map(r => {
+                    totAtendidos += r.atendidos;
+                    totPendientes += r.pendientes;
+                    totGeneral += r.total;
+                    const visitasTd = includeVisitasCol
+                        ? `<td class="border border-gray-300 px-4 py-2 text-center text-xs text-gray-700">${r.visitasFechas.join(', ')}</td>`
+                        : '';
+                    return `
+                        <tr>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-medium">${r.rubro}</td>
+                            ${visitasTd}
+                            <td class="border border-gray-300 px-4 py-2 text-center font-semibold text-green-700">${r.atendidos}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center font-semibold text-red-700">${r.pendientes}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-center bg-gray-200 font-semibold text-black">${r.total}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const visitasTh = includeVisitasCol
+                    ? '<th class="bg-gray-500 border border-gray-300 px-4 py-2 text-center text-white">Visitas</th>'
+                    : '';
+                const visitasTotTd = includeVisitasCol
+                    ? '<td class="bg-gray-500 text-white font-bold border border-gray-300 px-4 py-2 text-center">—</td>'
+                    : '';
+
+                return `
+                    <h3 class="text-lg font-bold text-gray-700 text-center mb-3">${title}</h3>
+                    <table class="table-auto mx-auto border-collapse border border-gray-300">
+                        <thead>
+                            <tr>
+                                <th class="bg-black border border-gray-300 px-4 py-2 text-center text-white">Rubro</th>
+                                ${visitasTh}
+                                <th class="bg-inm-verde-100 border border-gray-300 px-4 py-2 text-center text-white">Atendidos</th>
+                                <th class="bg-inm-rojo-200 border border-gray-300 px-4 py-2 text-center text-white">Pendientes</th>
+                                <th class="bg-gray-600 border border-gray-300 px-4 py-2 text-center text-white">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${bodyRows}
+                            <tr>
+                                <td class="bg-gray-500 text-white font-bold border border-gray-300 px-4 py-2 text-center">TOTAL</td>
+                                ${visitasTotTd}
+                                <td class="bg-inm-verde-100 text-white font-bold border border-gray-300 px-4 py-2 text-center">${totAtendidos}</td>
+                                <td class="bg-inm-rojo-200 text-white font-bold border border-gray-300 px-4 py-2 text-center">${totPendientes}</td>
+                                <td class="bg-gray-600 text-white font-bold border border-gray-300 px-4 py-2 text-center">${totGeneral}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                `;
+            }
+
+            function aggregateByRubro(records) {
+                const map = {};
+                records.forEach(item => {
+                    if (!map[item.rubro]) {
+                        map[item.rubro] = {
+                            rubro: item.rubro,
+                            atendidos: 0,
+                            pendientes: 0,
+                            total: 0,
+                            fechasSet: new Map()
+                        };
+                    }
+                    map[item.rubro].atendidos += item.atendidos;
+                    map[item.rubro].pendientes += item.pendientes;
+                    map[item.rubro].total += item.total;
+                    map[item.rubro].fechasSet.set(item.fecha_iso, item.fecha);
+                });
+
+                return Object.values(map)
+                    .sort((a, b) => a.rubro.localeCompare(b.rubro, 'es', { sensitivity: 'base' }))
+                    .map(entry => ({
+                        rubro: entry.rubro,
+                        atendidos: entry.atendidos,
+                        pendientes: entry.pendientes,
+                        total: entry.total,
+                        visitasFechas: Array.from(entry.fechasSet.entries())
+                            .sort((a, b) => a[0].localeCompare(b[0]))
+                            .map(e => e[1])
+                    }));
+            }
+
+            function showOficinaSlide(index) {
+                if (totalSlides === 0) return;
+                currentSlideIndex = (index + totalSlides) % totalSlides;
+                const slides = slidesContainer.querySelectorAll('.oficina-rubro-slide');
+                const tabs = tabsContainer.querySelectorAll('.oficina-rubro-tab');
+
+                slides.forEach((s, i) => s.classList.toggle('hidden', i !== currentSlideIndex));
+                tabs.forEach((btn, i) => {
+                    if (i === currentSlideIndex) {
+                        btn.classList.remove('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+                        btn.classList.add('bg-inm-verde-100', 'text-white');
+                    } else {
+                        btn.classList.remove('bg-inm-verde-100', 'text-white');
+                        btn.classList.add('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+                    }
+                });
+            }
+
+            function renderCarousel() {
+                const oficina = selectOficina.value;
+                const acomodo = selectAcomodo.value; // 'anio' | 'visita'
+                const records = datosOficina[oficina] || [];
+
+                tabsContainer.innerHTML = '';
+                slidesContainer.innerHTML = '';
+
+                if (records.length === 0) {
+                    slidesContainer.innerHTML = '<p class="text-center text-gray-500 py-6">No hay registros para la oficina seleccionada.</p>';
+                    totalSlides = 0;
+                    return;
+                }
+
+                const slidesDef = [];
+
+                if (acomodo === 'visita') {
+                    // Slide 0: General de la oficina (Rubro, Atendidos, Pendientes, Total)
+                    slidesDef.push({
+                        tabLabel: 'General',
+                        title: `${oficina} — General`,
+                        rows: aggregateByRubro(records),
+                        includeVisitasCol: false
+                    });
+
+                    // Slides 1..N: Por fecha de visita
+                    const visitasMap = new Map();
+                    records.forEach(r => {
+                        if (!visitasMap.has(r.fecha_iso)) {
+                            visitasMap.set(r.fecha_iso, { fecha: r.fecha, items: [] });
+                        }
+                        visitasMap.get(r.fecha_iso).items.push(r);
+                    });
+
+                    Array.from(visitasMap.entries())
+                        .sort((a, b) => a[0].localeCompare(b[0]))
+                        .forEach(([, vObj]) => {
+                            slidesDef.push({
+                                tabLabel: vObj.fecha,
+                                title: `${oficina} — Visita ${vObj.fecha}`,
+                                rows: aggregateByRubro(vObj.items),
+                                includeVisitasCol: false
+                            });
+                        });
+                } else {
+                    // Slide 0: General de la oficina (Rubro, Visitas, Atendidos, Pendientes, Total)
+                    slidesDef.push({
+                        tabLabel: 'General',
+                        title: `${oficina} — General`,
+                        rows: aggregateByRubro(records),
+                        includeVisitasCol: true
+                    });
+
+                    // Slides 1..N: Por año
+                    const aniosMap = new Map();
+                    records.forEach(r => {
+                        if (!aniosMap.has(r.year)) {
+                            aniosMap.set(r.year, []);
+                        }
+                        aniosMap.get(r.year).push(r);
+                    });
+
+                    Array.from(aniosMap.entries())
+                        .sort((a, b) => a[0] - b[0])
+                        .forEach(([anio, items]) => {
+                            slidesDef.push({
+                                tabLabel: `Año ${anio}`,
+                                title: `${oficina} — Año ${anio}`,
+                                rows: aggregateByRubro(items),
+                                includeVisitasCol: true
+                            });
+                        });
+                }
+
+                totalSlides = slidesDef.length;
+
+                slidesDef.forEach((sDef, idx) => {
+                    const tabBtn = document.createElement('button');
+                    tabBtn.type = 'button';
+                    tabBtn.className = 'oficina-rubro-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-gray-200 text-gray-700 hover:bg-gray-300';
+                    tabBtn.textContent = sDef.tabLabel;
+                    tabBtn.addEventListener('click', () => showOficinaSlide(idx));
+                    tabsContainer.appendChild(tabBtn);
+
+                    const slideDiv = document.createElement('div');
+                    slideDiv.className = 'oficina-rubro-slide' + (idx === 0 ? '' : ' hidden');
+                    slideDiv.innerHTML = buildTableHtml(sDef.title, sDef.rows, sDef.includeVisitasCol);
+                    slidesContainer.appendChild(slideDiv);
+                });
+
+                showOficinaSlide(0);
+            }
+
+            selectOficina.addEventListener('change', renderCarousel);
+            selectAcomodo.addEventListener('change', renderCarousel);
+            if (prevBtn) prevBtn.addEventListener('click', () => showOficinaSlide(currentSlideIndex - 1));
+            if (nextBtn) nextBtn.addEventListener('click', () => showOficinaSlide(currentSlideIndex + 1));
+
+            renderCarousel();
+        })();
 
         // Funcionalidad de filtros tipo Excel con ordenamiento
         function initExcelFilters(tableId) {
